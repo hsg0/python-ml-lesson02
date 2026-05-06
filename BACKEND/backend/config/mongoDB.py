@@ -1,26 +1,24 @@
 # backend/config/mongoDB.py
 
+import logging
 import os
-import sys
 
 from dotenv import load_dotenv
-from pymongo import MongoClient
-from pymongo.server_api import ServerApi
+from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
+from pymongo.server_api import ServerApi
 
 load_dotenv()
 
-# env variables
+logger = logging.getLogger(__name__)
+
 MONGODB_URI = os.getenv("MONGODB_URI")
 APP_ENV = os.getenv("APP_ENV", "development")
 
-# validate env
 if not MONGODB_URI:
-    print("❌ MONGODB_URI is missing from .env")
-    sys.exit(1)
+    raise RuntimeError("MONGODB_URI is missing from environment (.env)")
 
-# universal MongoDB client
-callingMongoClient = MongoClient(
+callingMongoClient = AsyncIOMotorClient(
     MONGODB_URI,
     server_api=ServerApi("1"),
     serverSelectionTimeoutMS=5000,
@@ -32,52 +30,38 @@ callingMongoClient = MongoClient(
 )
 
 
-def connectToMongoDB():
+async def connectToMongoDB() -> None:
     try:
-        print("⏳ Connecting to MongoDB Atlas...")
-
-        pingResult = callingMongoClient.admin.command("ping")
-
-        print("✅************* Successfully connected to MongoDB! ***************✅")
-        print("✅ Universal MongoDB client is online")
-        print("✅ Models can now choose their own database and collection")
-
+        logger.info("Connecting to MongoDB Atlas")
+        ping_result = await callingMongoClient.admin.command("ping")
+        logger.info("MongoDB client ready; models can use their database and collection")
         if APP_ENV == "development":
-            print(f"✅ MongoDB ping result: {pingResult}")
-
-        return True
-
+            logger.debug("MongoDB ping result: %s", ping_result)
     except ServerSelectionTimeoutError as error:
-        print(f"❌ Server selection timeout: {error}")
-        print("Please check your MongoDB URI.")
-        print("Check your network connection.")
-        print("Check MongoDB Atlas IP address allowlist.")
-        sys.exit(1)
-
+        logger.exception("MongoDB server selection timeout")
+        raise RuntimeError(
+            "Could not reach MongoDB. Check MONGODB_URI, network, and Atlas IP allowlist."
+        ) from error
     except PyMongoError as error:
-        print(f"❌ An error occurred while connecting to MongoDB: {error}")
-        sys.exit(1)
-
-    except Exception as error:
-        print(f"❌ An unexpected error occurred: {error}")
-        sys.exit(1)
+        logger.exception("MongoDB connection error")
+        raise RuntimeError("MongoDB connection failed") from error
 
 
-def useDatabase(databaseName):
+def useDatabase(databaseName: str):
     return callingMongoClient[databaseName]
 
 
-def disconnectFromMongoDB():
+async def disconnectFromMongoDB() -> None:
+    logger.info("Disconnecting from MongoDB")
     try:
-        print("⏳ Disconnecting from MongoDB...")
-
         callingMongoClient.close()
+        logger.info("MongoDB client closed")
+    except PyMongoError:
+        logger.exception("MongoDB disconnect error")
+    except Exception:
+        logger.exception("Unexpected error while closing MongoDB client")
 
-        print("✅ Disconnected from MongoDB successfully.")
 
-    except PyMongoError as error:
-        print(f"❌ An error occurred while disconnecting from MongoDB: {error}")
-
-    except Exception as error:
-        print(f"❌ An unexpected error occurred while disconnecting: {error}")
-
+async def pingMongoDB() -> None:
+    """Lightweight readiness check against the cluster."""
+    await callingMongoClient.admin.command("ping")
