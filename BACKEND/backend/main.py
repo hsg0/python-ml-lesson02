@@ -22,6 +22,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from limiter.limiter import limiter as limitor
 
 # routes
+from routes.langchainRoutes import langchainRouter
 from routes.movieRoutes import movieRouter
 from routes.mlRoutes import mlRouter
 from routes.vectorRoutes import vectorRouter
@@ -159,6 +160,7 @@ async def ready():
 app.include_router(movieRouter, prefix="/movies", tags=["movies"])
 app.include_router(mlRouter, prefix="/api")
 app.include_router(vectorRouter, prefix="/api")
+app.include_router(langchainRouter, prefix="/api")
 
 @app.get("/")
 def read_root():

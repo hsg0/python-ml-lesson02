@@ -234,6 +234,13 @@ export default function HomePage() {
             >
               Open Vector Search + AI
             </Link>
+
+            <Link
+              href="/langchain"
+              className="inline-flex rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-500"
+            >
+              Open LangChain RAG
+            </Link>
           </div>
         </section>
 
